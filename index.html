@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sanju · Stack Log</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f2ee;
+    --surface: #ffffff;
+    --border: #e2ddd7;
+    --text: #1a1714;
+    --muted: #9a9490;
+    --accent: #c84b2f;
+    --accent-light: #f7ede9;
+    --done-bg: #edf7f1;
+    --done-border: #b8dfc9;
+    --done-text: #1e6b42;
+    --inprog-bg: #fff8ed;
+    --inprog-border: #f5d99a;
+    --inprog-text: #92600a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Instrument Sans', sans-serif;
+    min-height: 100vh;
+    padding-bottom: 80px;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.5;
+  }
+
+  .topbar {
+    background: var(--text);
+    color: var(--bg);
+    padding: 0 32px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .topbar-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+
+  .topbar-title span { color: var(--accent); }
+
+  .topbar-meta {
+    font-size: 12px;
+    color: rgba(245,242,238,0.45);
+    letter-spacing: 0.5px;
+  }
+
+  .overall-strip {
+    background: var(--text);
+    padding: 0 32px 16px;
+    border-bottom: 3px solid var(--accent);
+  }
+
+  .os-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .os-label {
+    font-size: 11px;
+    color: rgba(245,242,238,0.45);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .os-track {
+    flex: 1;
+    height: 3px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .os-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+    transition: width 0.5s ease;
+  }
+
+  .os-pct {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    min-width: 44px;
+    text-align: right;
+  }
+
+  .main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 36px 20px;
+  }
+
+  .phase-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    animation: slideUp 0.4s ease both;
+  }
+
+  .phase-card:hover {
+    border-color: #ccc8c2;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+
+  .phase-card.done {
+    border-color: var(--done-border);
+    background: var(--done-bg);
+  }
+
+  .phase-card.inprog {
+    border-color: var(--inprog-border);
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    padding: 14px 18px;
+    cursor: pointer;
+    gap: 14px;
+    user-select: none;
+  }
+
+  .phase-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    min-width: 28px;
+  }
+
+  .phase-name {
+    font-size: 15px;
+    font-weight: 600;
+    flex: 1;
+    letter-spacing: -0.2px;
+  }
+
+  .phase-card.done .phase-name { color: var(--done-text); }
+
+  .phase-status {
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .status-notstarted { background: #eeebe6; color: var(--muted); }
+  .status-inprog { background: var(--inprog-bg); color: var(--inprog-text); border: 1px solid var(--inprog-border); }
+  .status-done { background: var(--done-bg); color: var(--done-text); border: 1px solid var(--done-border); }
+
+  .phase-hours {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .chevron {
+    font-size: 11px;
+    color: var(--muted);
+    transition: transform 0.25s;
+    margin-left: 4px;
+  }
+
+  .phase-card.open .chevron { transform: rotate(180deg); }
+
+  .card-progress {
+    height: 2px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .card-progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+  }
+
+  .phase-card.done .card-progress-fill { background: var(--done-text); }
+
+  .card-body {
+    display: none;
+    padding: 18px 18px 20px;
+    border-top: 1.5px solid var(--border);
+    animation: fadeIn 0.2s ease;
+  }
+
+  .phase-card.open .card-body { display: block; }
+  .phase-card.done .card-body { border-top-color: var(--done-border); }
+
+  .log-form {
+    display: grid;
+    grid-template-columns: 1fr 90px 90px auto;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 560px) {
+    .log-form { grid-template-columns: 1fr 1fr; }
+    .log-form .log-input-main { grid-column: 1 / -1; }
+    .log-form .log-btn { grid-column: 1 / -1; }
+  }
+
+  .log-input {
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 3px;
+    padding: 9px 12px;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+    width: 100%;
+  }
+
+  .log-input:focus { border-color: var(--accent); background: #fff; }
+  .log-input::placeholder { color: #c5bfb8; }
+
+  .log-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 3px;
+    color: white;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 9px 16px;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+
+  .log-btn:hover { background: #b0391f; }
+
+  .mark-done-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1.5px dashed var(--border);
+  }
+
+  .mark-done-hint { font-size: 11px; color: var(--muted); }
+
+  .mark-done-btn {
+    background: transparent;
+    border: 1.5px solid var(--done-border);
+    border-radius: 3px;
+    color: var(--done-text);
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 14px;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    transition: all 0.15s;
+  }
+
+  .mark-done-btn:hover { background: var(--done-bg); }
+  .mark-done-btn.undone { border-color: #f5d99a; color: var(--inprog-text); }
+  .mark-done-btn.undone:hover { background: var(--inprog-bg); }
+
+  .log-list { list-style: none; }
+
+  .log-entry {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    animation: slideUp 0.2s ease both;
+  }
+
+  .log-entry:last-child { border-bottom: none; }
+
+  .log-day-badge {
+    background: var(--text);
+    color: var(--bg);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .log-hrs {
+    background: var(--accent-light);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .log-text {
+    font-size: 13px;
+    line-height: 1.5;
+    flex: 1;
+    color: var(--text);
+  }
+
+  .log-delete {
+    background: none;
+    border: none;
+    color: #d0cbc4;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 4px;
+    border-radius: 2px;
+    transition: color 0.15s;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .log-delete:hover { color: var(--accent); }
+
+  .empty-hint {
+    font-size: 12px;
+    color: #c5bfb8;
+    padding: 8px 0;
+    font-style: italic;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  .phase-card:nth-child(1)  { animation-delay: 0.02s; }
+  .phase-card:nth-child(2)  { animation-delay: 0.04s; }
+  .phase-card:nth-child(3)  { animation-delay: 0.06s; }
+  .phase-card:nth-child(4)  { animation-delay: 0.08s; }
+  .phase-card:nth-child(5)  { animation-delay: 0.10s; }
+  .phase-card:nth-child(6)  { animation-delay: 0.12s; }
+  .phase-card:nth-child(7)  { animation-delay: 0.14s; }
+  .phase-card:nth-child(8)  { animation-delay: 0.16s; }
+  .phase-card:nth-child(9)  { animation-delay: 0.18s; }
+  .phase-card:nth-child(10) { animation-delay: 0.20s; }
+  .phase-card:nth-child(11) { animation-delay: 0.22s; }
+  .phase-card:nth-child(12) { animation-delay: 0.24s; }
+  .phase-card:nth-child(13) { animation-delay: 0.26s; }
+  .phase-card:nth-child(14) { animation-delay: 0.28s; }
+  .phase-card:nth-child(15) { animation-delay: 0.30s; }
+  .phase-card:nth-child(16) { animation-delay: 0.32s; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">SANJU · <span>STACK</span> LOG</div>
+  <div class="topbar-meta" id="top-date">—</div>
+</div>
+
+<div class="overall-strip">
+  <div class="os-row">
+    <span class="os-label">Overall</span>
+    <div class="os-track"><div class="os-fill" id="os-fill" style="width:0%"></div></div>
+    <span class="os-pct" id="os-pct">0%</span>
+    <span class="os-label" id="os-counts" style="min-width:60px;text-align:right">0 / 16</span>
+  </div>
+</div>
+
+<div class="main" id="main"></div>
+
+<script>
+const PHASES = [
+  'HTML',
+  'CSS',
+  'JavaScript',
+  'DOM + APIs',
+  'Git + GitHub',
+  'Responsive Design',
+  'Build Small Projects',
+  'React',
+  'TypeScript',
+  'Node.js + Express',
+  'REST APIs',
+  'PostgreSQL',
+  'Authentication',
+  'Deployment',
+  'AI API Integration',
+  'Full Real-World Projects'
+];
+
+const STORE_KEY = 'sanju_stacklog_v1';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return PHASES.map(() => ({ done: false, logs: [] }));
+}
+
+function saveState(state) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+while (state.length < PHASES.length) state.push({ done: false, logs: [] });
+
+function render() {
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+
+  PHASES.forEach((name, i) => {
+    const ph = state[i];
+    const totalHrs = ph.logs.reduce((s, l) => s + (parseFloat(l.hrs) || 0), 0);
+    const isOpen = ph.open;
+    const isDone = ph.done;
+    const isInProg = !isDone && ph.logs.length > 0;
+
+    const card = document.createElement('div');
+    card.className = 'phase-card' + (isDone ? ' done' : '') + (isInProg ? ' inprog' : '') + (isOpen ? ' open' : '');
+    card.setAttribute('data-index', i);
+
+    let statusClass = 'status-notstarted', statusText = 'Not Started';
+    if (isDone) { statusClass = 'status-done'; statusText = '✓ Done'; }
+    else if (isInProg) { statusClass = 'status-inprog'; statusText = 'In Progress'; }
+
+    const progPct = isDone ? 100 : Math.min(ph.logs.length * 10, 95);
+
+    card.innerHTML = `
+      <div class="card-header" onclick="toggleCard(${i})">
+        <span class="phase-num">P${String(i+1).padStart(2,'0')}</span>
+        <span class="phase-name">${name}</span>
+        ${totalHrs > 0 ? `<span class="phase-hours">${totalHrs % 1 === 0 ? totalHrs : totalHrs.toFixed(1)} hrs</span>` : ''}
+        <span class="phase-status ${statusClass}">${statusText}</span>
+        <span class="chevron">▾</span>
+      </div>
+      <div class="card-progress">
+        <div class="card-progress-fill" style="width:${progPct}%"></div>
+      </div>
+      <div class="card-body">
+        <div class="mark-done-row">
+          <span class="mark-done-hint">${ph.logs.length} entr${ph.logs.length === 1 ? 'y' : 'ies'} · ${totalHrs % 1 === 0 ? totalHrs : totalHrs.toFixed(1)} hours logged</span>
+          <button class="mark-done-btn ${isDone ? 'undone' : ''}" onclick="toggleDone(event, ${i})">
+            ${isDone ? '↩ Mark Undone' : '✓ Mark as Done'}
+          </button>
+        </div>
+        <div class="log-form">
+          <input class="log-input log-input-main" id="inp-text-${i}" placeholder="What did you study today?" onkeydown="logOnEnter(event,${i})">
+          <input class="log-input" id="inp-day-${i}" placeholder="Day 1" onkeydown="logOnEnter(event,${i})">
+          <input class="log-input" id="inp-hrs-${i}" placeholder="2 hrs" onkeydown="logOnEnter(event,${i})">
+          <button class="log-btn" onclick="addLog(${i})">Log it</button>
+        </div>
+        <ul class="log-list" id="log-list-${i}">
+          ${ph.logs.length === 0
+            ? '<li class="empty-hint">No entries yet. Start logging your study sessions above.</li>'
+            : ph.logs.map((l, j) => `
+              <li class="log-entry">
+                <span class="log-day-badge">${escHtml(l.day || '—')}</span>
+                <span class="log-hrs">${escHtml(l.hrs || '—')}</span>
+                <span class="log-text">${escHtml(l.text)}</span>
+                <button class="log-delete" onclick="deleteLog(event,${i},${j})" title="Delete">✕</button>
+              </li>`).join('')
+          }
+        </ul>
+      </div>
+    `;
+
+    main.appendChild(card);
+  });
+
+  updateOverall();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toggleCard(i) {
+  state[i].open = !state[i].open;
+  saveState(state);
+  render();
+  if (state[i].open) {
+    setTimeout(() => {
+      const el = document.getElementById(`inp-text-${i}`);
+      if (el) el.focus();
+    }, 50);
+  }
+}
+
+function toggleDone(e, i) {
+  e.stopPropagation();
+  state[i].done = !state[i].done;
+  saveState(state);
+  render();
+}
+
+function addLog(i) {
+  const textEl = document.getElementById(`inp-text-${i}`);
+  const dayEl  = document.getElementById(`inp-day-${i}`);
+  const hrsEl  = document.getElementById(`inp-hrs-${i}`);
+
+  const text = textEl.value.trim();
+  const day  = dayEl.value.trim();
+  const hrs  = hrsEl.value.trim();
+
+  if (!text) { textEl.focus(); return; }
+
+  state[i].logs.push({ text, day, hrs, ts: Date.now() });
+  state[i].open = true;
+  saveState(state);
+  render();
+
+  setTimeout(() => {
+    const t = document.getElementById(`inp-text-${i}`);
+    const d = document.getElementById(`inp-day-${i}`);
+    const h = document.getElementById(`inp-hrs-${i}`);
+    if (t) { t.value = ''; t.focus(); }
+    if (d) d.value = '';
+    if (h) h.value = '';
+  }, 30);
+}
+
+function deleteLog(e, i, j) {
+  e.stopPropagation();
+  if (!confirm('Delete this log entry?')) return;
+  state[i].logs.splice(j, 1);
+  saveState(state);
+  render();
+}
+
+function logOnEnter(e, i) {
+  if (e.key === 'Enter') addLog(i);
+}
+
+function updateOverall() {
+  const done = state.filter(p => p.done).length;
+  const pct = Math.round((done / PHASES.length) * 100);
+  document.getElementById('os-fill').style.width = pct + '%';
+  document.getElementById('os-pct').textContent = pct + '%';
+  document.getElementById('os-counts').textContent = `${done} / ${PHASES.length} phases`;
+}
+
+document.getElementById('top-date').textContent = new Date().toLocaleDateString('en-IN', {
+  weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+});
+
+render();
+</script>
+</body>
+</html>
